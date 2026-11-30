@@ -15,12 +15,11 @@
 
 package ohos.pasteboard
 
+import ohos.array_buffer.ArrayBuffer
 import ohos.business_exception.AsyncCallback
 import ohos.labels.*
 import ohos.multimedia.image.PixelMap
 import std.collection.HashMap
-
-type ArrayBuffer = Array<UInt8>
 
 @!APILevel[since: "26.1.0", syscap: "SystemCapability.MiscServices.Pasteboard"]
 public const MIMETYPE_TEXT_HTML: String = "text/html"
