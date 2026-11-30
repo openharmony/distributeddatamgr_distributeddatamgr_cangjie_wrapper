@@ -18,14 +18,13 @@
 package ohos.pasteboard
 
 import std.deriving.Derive
+import ohos.array_buffer.ArrayBuffer
 import ohos.business_exception.{AsyncCallback, BusinessException}
 import ohos.ffi.{CArrString, RemoteDataLite, RetDataCArrString, RetDataCString, RetDataI64, SUCCESS_CODE,
     cArr2cjArr, cjArr2CArr, releaseFFIData}
 import ohos.labels.APILevel
 import ohos.multimedia.image.PixelMap
 import std.collection.HashMap
-
-type ArrayBuffer = Array<UInt8>
 
 internal const ERR_CODE_PERMISSION_DENIED: Int32 = 201
 internal const ERR_CODE_PARAMETER_ERROR: Int32 = 401
@@ -142,12 +141,14 @@ extend PasteDataValueType <: ToString {
     }
 }
 
-func arrayBufferEquals(left: Array<UInt8>, right: Array<UInt8>): Bool {
-    if (left.size != right.size) {
+func arrayBufferEquals(left: ArrayBuffer, right: ArrayBuffer): Bool {
+    let leftData = left.getRawData()
+    let rightData = right.getRawData()
+    if (leftData.size != rightData.size) {
         return false
     }
-    for (i in 0..left.size) {
-        if (left[i] != right[i]) {
+    for (i in 0..leftData.size) {
+        if (leftData[i] != rightData[i]) {
             return false
         }
     }
@@ -275,8 +276,8 @@ class ArrayRawDataResource <: Resource {
     private let handle: CPointerHandle<UInt8>
     private var closed: Bool = false
 
-    init(buffer: Array<UInt8>) {
-        handle = unsafe { acquireArrayRawData(buffer) }
+    init(buffer: ArrayBuffer) {
+        handle = unsafe { acquireArrayRawData(buffer.getRawData()) }
     }
 
     public func isClosed(): Bool {
@@ -324,7 +325,7 @@ public func createData(mimeType: String, value: PasteDataValueType): PasteData {
             case ArrayBufferValue(buffer) =>
                 try (arrayPtr = ArrayRawDataResource(buffer),
                     cMimeType = LibC.mallocCString(mimeType).asResource()) {
-                    ret = FfiOHOSCreateArrayBufPasteData(cMimeType.value, arrayPtr.pointer, buffer.size)
+                    ret = FfiOHOSCreateArrayBufPasteData(cMimeType.value, arrayPtr.pointer, buffer.byteLength)
                 }
             case _ => throw BusinessException(ERR_CODE_PARAMETER_ERROR, "Parameter error. Parameter verification failed.")
         }
@@ -385,7 +386,7 @@ public func createRecord(mimeType: String, value: PasteDataValueType): PasteData
                 try (arrayPtr = ArrayRawDataResource(buffer),
                     cMimeType = LibC.mallocCString(mimeType).asResource()) {
                     ret = FfiOHOSCreateArrayBufPasteDataRecord(
-                        cMimeType.value, arrayPtr.pointer, buffer.size, inout cRecord)
+                        cMimeType.value, arrayPtr.pointer, buffer.byteLength, inout cRecord)
                 }
             case _ => throw BusinessException(ERR_CODE_PARAMETER_ERROR, "Parameter error. Parameter verification failed.")
         }
@@ -731,7 +732,7 @@ public class PasteData {
                     try (arrayPtr = ArrayRawDataResource(buffer),
                         cMimeType = LibC.mallocCString(mimeType).asResource()) {
                         FfiOHOSPasteDataAddArrayRecord(
-                            getID(), cMimeType.value, arrayPtr.pointer, buffer.size)
+                            getID(), cMimeType.value, arrayPtr.pointer, buffer.byteLength)
                     }
                 case _ => throw BusinessException(ERR_CODE_PARAMETER_ERROR, "Parameter error. Parameter verification failed.")
             }

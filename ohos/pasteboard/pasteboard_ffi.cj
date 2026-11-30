@@ -119,13 +119,14 @@ struct CPasteDataEntry {
                         value = CPointer<Unit>(idPtr)
                     case ArrayBufferValue(buffer) =>
                         valueType = 2
-                        let count = if (buffer.isEmpty()) { 1 } else { buffer.size }
+                        let data = buffer.getRawData()
+                        let count = if (data.isEmpty()) { 1 } else { data.size }
                         let bufferPtr = safeMalloc<UInt8>(count: count)
-                        for (i in 0..buffer.size) {
-                            bufferPtr.write(i, buffer[i])
+                        for (i in 0..data.size) {
+                            bufferPtr.write(i, data[i])
                         }
                         value = CPointer<Unit>(bufferPtr)
-                        size = buffer.size
+                        size = data.size
                     case _ => throw BusinessException(401, "Parameter error. Parameter verification failed.")
                 }
             } catch (e: Exception) {
