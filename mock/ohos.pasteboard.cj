@@ -162,33 +162,21 @@ public class PasteDataRecord {
     internal init() {}
 
     @!APILevel[since: "26.1.0", syscap: "SystemCapability.MiscServices.Pasteboard"]
-    public mut prop htmlText: String {
+    public prop mimeType: String {
         get() { "" }
-        set(_) {}
     }
 
     @!APILevel[since: "26.1.0", syscap: "SystemCapability.MiscServices.Pasteboard"]
-    public mut prop mimeType: String {
-        get() { "" }
-        set(_) {}
+    public func addEntry(mimeType: String, value: PasteDataValueType): Unit {}
+
+    @!APILevel[since: "26.1.0", syscap: "SystemCapability.MiscServices.Pasteboard"]
+    public func getTypes(): Array<String> {
+        return []
     }
 
     @!APILevel[since: "26.1.0", syscap: "SystemCapability.MiscServices.Pasteboard"]
-    public mut prop plainText: String {
-        get() { "" }
-        set(_) {}
-    }
-
-    @!APILevel[since: "26.1.0", syscap: "SystemCapability.MiscServices.Pasteboard"]
-    public mut prop uri: String {
-        get() { "" }
-        set(_) {}
-    }
-
-    @!APILevel[since: "26.1.0", syscap: "SystemCapability.MiscServices.Pasteboard"]
-    public mut prop pixelMap: PixelMap {
-        get() { PixelMap() }
-        set(_) {}
+    public func getData(mimeType: String, callback: AsyncCallback<PasteDataValueType>): Unit {
+        callback(None, None)
     }
 }
 
