@@ -72,6 +72,11 @@ foreign {
     func FfiOHOSSystemPasteboardHasDataTypeV2(id: Int64, mimeType: CString): RetDataBool
     func FfiOHOSSystemPasteboardGetDataSourceV2(id: Int64): RetDataCString
 
+    func FfiOHOSPasteDataRecordAddEntry(id: Int64, entry: CPointer<CPasteDataEntry>): Int32
+    func FfiOHOSPasteDataRecordGetTypes(id: Int64): RetDataCArrString
+    func FfiOHOSPasteDataRecordGetData(id: Int64, mimeType: CString, retPtr: CPointer<CPasteDataValue>): Int32
+    func FfiOHOSFreePasteDataValue(value: CPointer<CPasteDataValue>): Unit
+
     func FfiOHOSFreeCString(value: CString): Unit
     func FfiOHOSFreeCArrString(value: CPointer<CArrString>): Unit
     func FfiOHOSFreePasteDataProperty(property: CPointer<CPasteDataProperty>): Unit
@@ -112,6 +117,7 @@ struct CPasteDataEntry {
                         valueType = 0
                         let cValue = LibC.mallocCString(text)
                         value = CPointer<Unit>(cValue.getChars())
+                        size = Int64(text.size)
                     case PixelMapValue(pixelMap) =>
                         valueType = 1
                         let idPtr = safeMalloc<Int64>()
@@ -150,6 +156,14 @@ struct CPasteDataEntry {
             }
         }
     }
+}
+
+@C
+struct CPasteDataValue {
+    var valueType: Int8 = 0
+    var value: CPointer<UInt8> = CPointer<UInt8>()
+    var size: Int64 = 0
+    var pixelMap: Int64 = 0
 }
 
 @C
