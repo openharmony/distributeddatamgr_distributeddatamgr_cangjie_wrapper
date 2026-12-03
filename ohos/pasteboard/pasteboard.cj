@@ -1087,7 +1087,7 @@ public class SystemPasteboard {
     }
 
     /**
-     * Obtains a **PasteData** object from the pasteboard. This API uses an asynchronous callback to return the result..
+     * Obtains a **PasteData** object from the pasteboard. This API uses an asynchronous callback to return the result.
      *
      * While most applications must request permissions to access the pasteboard, those using PasteButton can
      * access the pasteboard content without permission requests.
@@ -1124,8 +1124,7 @@ public class SystemPasteboard {
      */
     @!APILevel[
         since: "26.1.0",
-        syscap: "SystemCapability.MiscServices.Pasteboard",
-        throwexception: true
+        syscap: "SystemCapability.MiscServices.Pasteboard"
     ]
     public func hasData(callback: AsyncCallback<Bool>): Unit {
         spawn {
