@@ -33,10 +33,16 @@ internal const ERR_CODE_TIMEOUT: Int32 = 12900005
 internal const ERR_CODE_OPERATION_IN_PROGRESS: Int32 = 27787277
 internal const ERR_CODE_REPLICATION_PROHIBITED: Int32 = 27787278
 internal const ERR_CODE_INVALID_OBJECT: Int32 = -1
+internal const ERR_CODE_FFI_PARAM_INVALID: Int32 = -2
+internal const ERR_CODE_DATA_NOT_FOUND: Int32 = -3
 
 internal const SHARE_OPTION_VALUE_INAPP: Int32 = 0
 internal const SHARE_OPTION_VALUE_LOCAL_DEVICE: Int32 = 1
 internal const SHARE_OPTION_VALUE_CROSS_DEVICE: Int32 = 2
+
+internal const STRING_VALUE_TYPE: Int8 = 0
+internal const PIXELMAP_VALUE_TYPE: Int8 = 1
+internal const ARRAYBUF_VALUE_TYPE: Int8 = 2
 
 /**
  * MIME type of the HTML content.
@@ -590,80 +596,124 @@ public class PasteDataRecord {
     }
 
     /**
-     * HTML content, must conform to standard HTML format. Modifications to this attribute are ineffective.
+     * Default type of PasteDataRecord.
      */
     @!APILevel[
         since: "26.1.0",
         syscap: "SystemCapability.MiscServices.Pasteboard"
     ]
-    public mut prop htmlText: String {
-        get() { pasteDataRecordImpl.htmlText }
-        set(_) {}
-    }
-
-    /**
-     * Default type of PasteDataRecord. Modifications to this attribute are ineffective.
-     */
-    @!APILevel[
-        since: "26.1.0",
-        syscap: "SystemCapability.MiscServices.Pasteboard"
-    ]
-    public mut prop mimeType: String {
+    public prop mimeType: String {
         get() { pasteDataRecordImpl.mimeType }
-        set(_) {}
     }
 
     /**
-     * Plain text. Modifications to this attribute are ineffective.
+     * Adds PasteData of an extra type to **PasteDataRecord**. The type added using this method is not the default
+     * type of **Record**. You can only use the **getData** API to read the corresponding data.
+     *
+     * @param { String } mimeType - Type of extra data. The value can be a predefined MIME type, such as HTML,
+     *     Want, plain text, URI, or PixelMap, or a custom type. The value cannot exceed 1024 bytes.
+     * @param { PasteDataValueType } value - Content of extra data.
+     */
+    @!APILevel[
+        since: "26.1.0",
+        syscap: "SystemCapability.MiscServices.Pasteboard",
+        throwexception: true
+    ]
+    public func addEntry(mimeType: String, value: PasteDataValueType): Unit {
+        var entry = CPasteDataEntry(mimeType, value)
+        try {
+            let ret = unsafe { FfiOHOSPasteDataRecordAddEntry(getID(), inout entry) }
+            if (ret != SUCCESS_CODE) {
+                let errorCode = if (ret == ERR_CODE_FFI_PARAM_INVALID || ret == ERR_CODE_INVALID_OBJECT) {
+                    ERR_CODE_PARAMETER_ERROR
+                } else {
+                    ret
+                }
+                throw BusinessException(errorCode, getPasteboardErrorMessage(errorCode))
+            }
+        } finally {
+            entry.free()
+        }
+    }
+
+    /**
+     * Obtains all types of the data in the PasteDataRecord.
+     *
+     * @returns { Array<String> } All types of the data in the PasteDataRecord.
      */
     @!APILevel[
         since: "26.1.0",
         syscap: "SystemCapability.MiscServices.Pasteboard"
     ]
-    public mut prop plainText: String {
-        get() { pasteDataRecordImpl.plainText }
-        set(_) {}
+    public func getTypes(): Array<String> {
+        takeCArrString(unsafe { FfiOHOSPasteDataRecordGetTypes(getID()) })
     }
 
     /**
-     * URI content, must conform to standard URI format. Modifications to this attribute are ineffective.
+     * Obtains data of the specified type from **PasteDataRecord**.
+     *
+     * @param { String } mimeType - Type of PasteData, which cannot exceed 1024 bytes.
+     * @param { AsyncCallback<PasteDataValueType> } callback - Callback used to return the data of the specified
+     *     type in **PasteDataRecord**. If **PasteDataRecord** contains data of multiple types, the data of the
+     *     non-default type can be obtained only through this API.
      */
     @!APILevel[
         since: "26.1.0",
-        syscap: "SystemCapability.MiscServices.Pasteboard"
+        syscap: "SystemCapability.MiscServices.Pasteboard",
+        throwexception: true
     ]
-    public mut prop uri: String {
-        get() { pasteDataRecordImpl.uri }
-        set(_) {}
-    }
-
-    /**
-     * PixelMap content. Modifications to this attribute are ineffective.
-     */
-    @!APILevel[
-        since: "26.1.0",
-        syscap: "SystemCapability.MiscServices.Pasteboard"
-    ]
-    public mut prop pixelMap: PixelMap {
-        get() { pasteDataRecordImpl.pixelMap }
-        set(_) {}
+    public func getData(mimeType: String, callback: AsyncCallback<PasteDataValueType>): Unit {
+        spawn {
+            var cValue = CPasteDataValue()
+            let code = unsafe {
+                let cMimeType = LibC.mallocCString(mimeType)
+                let result = FfiOHOSPasteDataRecordGetData(getID(), cMimeType, inout cValue)
+                LibC.free(cMimeType)
+                result
+            }
+            if (code == ERR_CODE_DATA_NOT_FOUND) {
+                callback(None, None)
+                return
+            }
+            if (code == ERR_CODE_FFI_PARAM_INVALID || code == ERR_CODE_INVALID_OBJECT) {
+                callback(Some(BusinessException(ERR_CODE_PARAMETER_ERROR,
+                    getPasteboardErrorMessage(ERR_CODE_PARAMETER_ERROR))), None)
+                return
+            }
+            if (code != SUCCESS_CODE) {
+                callback(Some(BusinessException(code, getPasteboardErrorMessage(code))), None)
+                return
+            }
+            var value = StringValue(String.empty)
+            if (cValue.valueType == STRING_VALUE_TYPE) {
+                value = StringValue(unsafe { CString(cValue.value).toString() })
+            } else if (cValue.valueType == PIXELMAP_VALUE_TYPE) {
+                value = PixelMapValue(PixelMap(cValue.pixelMap))
+            } else if (cValue.valueType == ARRAYBUF_VALUE_TYPE) {
+                let buffer = unsafe {
+                    let data = Array<UInt8>(cValue.size, repeat: 0)
+                    for (i in 0..cValue.size) {
+                        data[i] = cValue.value.read(i)
+                    }
+                    data
+                }
+                value = ArrayBufferValue(ArrayBuffer(buffer))
+            }
+            unsafe { FfiOHOSFreePasteDataValue(inout cValue) }
+            callback(None, Some(value))
+        }
     }
 }
 
 class PasteDataRecordImpl <: RemoteDataLite {
-    let htmlText: String
     let mimeType: String
-    let plainText: String
-    let uri: String
-    let pixelMap: PixelMap
 
     init(id: Int64, record: CPasteDataRecord) {
         super(id)
-        htmlText = record.htmlText.toString()
         mimeType = record.mimeType.toString()
-        plainText = record.plainText.toString()
-        uri = record.uri.toString()
-        pixelMap = PixelMap(record.pixelMap)
+        if (record.pixelMap > 0) {
+            releaseFFIData(record.pixelMap)
+        }
     }
 
     ~init() {
