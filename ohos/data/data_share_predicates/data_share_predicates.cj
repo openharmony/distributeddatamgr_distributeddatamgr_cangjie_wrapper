@@ -233,15 +233,17 @@ public class DataSharePredicates <: RemoteDataLite {
         unsafe {
             let valuesSize = value.size
             let cValuesArray: CPointer<CValueType> = safeMalloc<CValueType>(count: valuesSize)
+            var constructed: Int64 = 0
             try (cFieldR = LibC.mallocCString(field).asResource()) {
                 for (i in 0..valuesSize) {
                     let value = CValueType(value[i])
                     cValuesArray.write(i, value)
+                    constructed += 1
                 }
                 let code = FfiOHOSDataSharePredicatesIn(getID(), cFieldR.value, cValuesArray, valuesSize)
                 throwIfNotSuccess(code)
             } finally {
-                free(cValuesArray, valuesSize)
+                free(cValuesArray, constructed)
             }
         }
         return this
